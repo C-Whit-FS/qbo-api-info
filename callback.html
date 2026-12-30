@@ -3,18 +3,40 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>QBO API Callback</title>
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <title>Return to DD / QBO</title>
     <style>
       body { font-family: Arial, sans-serif; margin: 2rem; line-height: 1.5; }
       textarea { width: 100%; max-width: 900px; min-height: 7rem; }
+      button {font:inherit;background:#08766b;color:white;border:0;border-radius:4px;padding:10px 16px;cursor:pointer}
+      li {margin:12px 0} h1 {font-size:24px} body {color:#253744;max-width:900px} a {color:#075ba2}
     </style>
   </head>
   <body>
-    <h1>QuickBooks Authorization Callback</h1>
-    <p>Authorization returned to this internal app callback page. Copy the full URL below and paste it into the local authorization script.</p>
-    <textarea id="callback-url" readonly></textarea>
+    <h1>QuickBooks authorization received</h1>
+    <p id="status">Return to DD / QBO to confirm your selected company.</p>
+    <p><a id="return" hidden>Return to DD / QBO automatically</a></p>
+    <h2>Manual return</h2>
+    <ol><li>Click <strong>Copy callback URL</strong>.</li><li>Return to the DD / QBO app and choose <strong>Read callback from clipboard</strong>.</li><li>Check the company name displayed by the app, then confirm it.</li></ol>
+    <button id="copy" type="button">Copy callback URL</button><p id="copied" role="status"></p>
+    <details><summary>Callback URL / command-line fallback</summary><textarea id="callback-url" aria-label="Callback URL" readonly spellcheck="false"></textarea><p>If using the command-line connection tool, paste the full URL into its callback prompt instead.</p></details>
     <script>
-      document.getElementById("callback-url").value = window.location.href;
+      const callback=location.href;
+      document.getElementById('callback-url').value=callback;
+      const params=new URL(callback).searchParams,state=params.get('state')||'';
+      if(state.startsWith('DDQBO_UI_')&&params.get('code')&&params.get('realmId')){
+        const target='http://127.0.0.1:5173/qbo-auth-return.html#callback='+encodeURIComponent(callback);
+        const link=document.getElementById('return');link.hidden=false;link.href=target;
+        document.getElementById('status').textContent='Returning authorization to your local DD / QBO app...';
+        let attempted=false;
+        try{attempted=sessionStorage.getItem('ddqbo-return:'+state)==='1';sessionStorage.setItem('ddqbo-return:'+state,'1');}catch{}
+        if(!attempted)location.assign(target);
+      }
+      document.getElementById('copy').addEventListener('click',async()=>{
+        try{await navigator.clipboard.writeText(callback);document.getElementById('copied').textContent='Copied. Return to the app and choose Read callback from clipboard.';}
+        catch{const field=document.getElementById('callback-url');field.parentElement.open=true;field.focus();field.select();document.getElementById('copied').textContent='Press Ctrl+C to copy the selected URL, then return to the app.';}
+      });
     </script>
   </body>
 </html>
